@@ -47,7 +47,10 @@ also format ordinary messages that start with one of your characters'
 names, like `Kira: "Hi" *waves*`.
 
 Friends see normal Discord formatting, so they don't need the plugin to
-read your posts. Discord's own `/me` already sends italics, so the plugin
+read your posts. Friends who also have the plugin see your posts in your
+character's colour, with a side bar and portrait. That comes from an
+invisible tag at the end of the post (zero-width characters), which
+everyone else sees as nothing. Discord's own `/me` already sends italics, so the plugin
 doesn't add one.
 
 Client mods are against Discord's Terms of Service. Use at your own risk.
@@ -68,9 +71,15 @@ In Vesktop's settings, set the Vencord location to that clone's `dist`
 folder and restart. Then turn on **RPFormatter** under Plugins and fill in
 its settings:
 
-- **Characters**: comma separated; add `:Quote` for one whose plain text is
-  an emote, e.g. `Kira, Bran:Quote`
+- **Characters**: separated by `;`, each a name followed by optional
+  `| Quote` (plain text is an emote), `| #colour` and `| portrait link`:
+  `Kira | #8a2be2 | https://i.imgur.com/abc.png; Bran | Quote | #c27c0e`
 - **Default character**, **Show name**, **Quote bar**, **Auto format**
+- **Send style**: add the invisible colour and portrait tag to your posts
+- **Show styles**: show tagged posts from other plugin users in colour
+
+Portraits load from the link in the tag, so use an image host that allows
+hotlinking (Imgur and Discord's own CDN links work in most cases).
 
 After pulling a newer version, copy the folder again and run `pnpm build`.
 

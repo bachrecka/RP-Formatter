@@ -12,11 +12,12 @@ import { Command } from "@vencord/discord-types";
 import { FluxDispatcher, MessageActions, PendingReplyStore } from "@webpack/common";
 
 import { format, Mode, Style } from "./format";
+import { cleanAvatar, cleanColor, decodeTag, encodeTag } from "./tag";
 
 const settings = definePluginSettings({
     characters: {
         type: OptionType.STRING,
-        description: "Your characters, comma separated. Add :Quote for one whose plain text is an emote, e.g. Kira, Bran:Quote",
+        description: "Your characters, separated by ; with optional | Quote, | #colour and | portrait link, e.g. Kira | #8a2be2 | https://i.imgur.com/abc.png; Bran | Quote | #c27c0e",
         default: ""
     },
     defaultCharacter: {
@@ -34,6 +35,16 @@ const settings = definePluginSettings({
         description: "Put a > quote bar down the side of each post",
         default: false
     },
+    sendStyle: {
+        type: OptionType.BOOLEAN,
+        description: "Add an invisible tag with your character's colour and portrait, for friends who also use RPFormatter",
+        default: true
+    },
+    showStyles: {
+        type: OptionType.BOOLEAN,
+        description: "Show RP posts from RPFormatter users with their character's colour, side bar and portrait",
+        default: true
+    },
     autoFormat: {
         type: OptionType.BOOLEAN,
         description: "Format ordinary messages that start with one of your characters' names, like Kira: \"Hi\" *waves*",
@@ -41,13 +52,20 @@ const settings = definePluginSettings({
     }
 });
 
-interface Character { name: string; mode: Mode; }
+interface Character { name: string; mode: Mode; color?: string; avatar?: string; }
 
+// "Kira | #8a2be2 | https://…; Bran | Quote" — fields after the name in any order.
 function characters(): Character[] {
-    return settings.store.characters.split(",").map(s => s.trim()).filter(Boolean).map(s => {
-        const [name, mode] = s.split(":").map(x => x.trim());
-        return { name, mode: /^quote$/i.test(mode ?? "") ? "Quote" : "Asterisk" } as Character;
-    });
+    return settings.store.characters.split(";").map(s => s.trim()).filter(Boolean).map(entry => {
+        const [name, ...fields] = entry.split("|").map(x => x.trim());
+        const ch: Character = { name, mode: "Asterisk" };
+        for (const f of fields) {
+            if (/^quote$/i.test(f)) ch.mode = "Quote";
+            else if (cleanColor(f)) ch.color = cleanColor(f);
+            else if (cleanAvatar(f)) ch.avatar = cleanAvatar(f);
+        }
+        return ch;
+    }).filter(c => c.name);
 }
 
 const find = (name?: string) =>
@@ -69,13 +87,37 @@ function render(text: string, forced: Mode | null, style: Style, range: string |
         if (pre) [ch, text] = pre;
     }
     ch ??= find(settings.store.defaultCharacter) ?? characters()[0];
-    return format(text, {
+    const out = format(text, {
         mode: forced ?? ch?.mode ?? "Asterisk",
         style,
         name: settings.store.showName ? ch?.name : undefined,
         range,
         quote: settings.store.quoteBar
     });
+    return out && settings.store.sendStyle && ch ? out + encodeTag({ color: ch.color, avatar: ch.avatar }) : out;
+}
+
+// Receiving side: one stylesheet, a few rules per tagged message, keyed by
+// Discord's message-content-<id> element.
+const rules = new Map<string, string>();
+let sheet: HTMLStyleElement | null = null;
+
+function styleFor(id: string, content: string) {
+    const tag = decodeTag(content);
+    const key = `#message-content-${id}`;
+    let css = "";
+    if (tag) {
+        if (tag.color) {
+            css += `${key}{border-left:4px solid #${tag.color};padding-left:8px}`;
+            css += `${key}>strong:first-child,${key}>blockquote>strong:first-child{color:#${tag.color}}`;
+        }
+        if (tag.avatar) {
+            css += `${key}::before{content:"";float:right;width:40px;height:40px;margin:0 0 4px 8px;border-radius:6px;background:url("${tag.avatar}") center/cover no-repeat}`;
+        }
+    }
+    if ((rules.get(id) ?? "") === css) return;
+    if (css) rules.set(id, css); else rules.delete(id);
+    if (sheet) sheet.textContent = [...rules.values()].join("\n");
 }
 
 function makeCommand(name: string, description: string, forced: Mode | null, style: Style, defaultRange?: string): Command {
@@ -113,7 +155,7 @@ function makeCommand(name: string, description: string, forced: Mode | null, sty
 
 export default definePlugin({
     name: "RPFormatter",
-    description: "Roleplay commands (/rp, /emote, /say, /yell, /whisper) that send RP-server style lines as formatted messages from you",
+    description: "Roleplay commands (/rp, /emote, /say, /yell, /whisper) that send RP-server style lines as formatted messages from you, and show other RPFormatter users' posts in their character's colours",
     tags: ["Chat", "Commands"],
     authors: [{ name: "Bachrecka", id: 0n }],
     settings,
@@ -125,6 +167,26 @@ export default definePlugin({
         makeCommand("yell", "Speech in bold italics, tagged Shout", "Asterisk", "loud", "Shout"),
         makeCommand("whisper", "Speech hidden in a spoiler, tagged Whisper", "Asterisk", "quiet", "Whisper")
     ],
+
+    start() {
+        sheet = document.createElement("style");
+        sheet.id = "rpformatter-styles";
+        document.head.appendChild(sheet);
+    },
+
+    stop() {
+        sheet?.remove();
+        sheet = null;
+        rules.clear();
+    },
+
+    renderMessageAccessory(props) {
+        const msg = props.message;
+        if (settings.store.showStyles && msg?.id && typeof msg.content === "string" && !props.isMessageSnapshot) {
+            if (msg.content.includes("\u2063\u2063") || rules.has(msg.id)) styleFor(msg.id, msg.content);
+        }
+        return null;
+    },
 
     onBeforeMessageSend(_, msg) {
         if (!settings.store.autoFormat) return;
