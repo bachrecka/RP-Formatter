@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RP line formatter</title>
+<meta name="claude:search" content="A roleplay line formatter for Discord. Type a line the way you would on an RP server, with quotes for speech, asterisks for emotes and double parentheses for out-of-character text, pick say, emote, yell or whisper, and copy ready-to-paste Discord text with a live preview. Works like a chat macro or RP text helper with saved characters.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#1a1816,#ece8e3);--mute:light-dark(#6b655e,#a39c94);--line:light-dark(#d4cfc8,#3a3531);--acc:#c8371e;--dc:#313338;--dc2:#2b2d31;--dci:#dbdee1;--dcm:#949ba4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:34px;line-height:1.05;margin:4px 0 4px;font-weight:700}
+.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+label{font-size:13px;color:var(--mute);display:block;margin:0 0 6px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>RP line formatter</h1>
+<p class="sub">Type like you would on an RP server, then copy and paste into any Discord DM.</p>
+
+<style>
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.cmds button{flex:1 1 0;padding:0 8px}
+textarea{width:100%;min-height:96px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);resize:vertical}
+.opts{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:15px}
+.opts label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:15px}
+.opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 8px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<section class="box" aria-label="Write a line">
+  <label>Character</label>
+  <div class="row" id="chars"></div>
+  <label>Command</label>
+  <div class="row cmds" id="cmds"></div>
+  <label for="txt">Line</label>
+  <textarea id="txt" placeholder='"Stay back." *draws her blade* ((brb dinner))'></textarea>
+  <div class="opts">
+    <label><input type="checkbox" id="showName" checked> Name</label>
+    <label><input type="checkbox" id="quote"> Quote bar</label>
+    <label for="range" style="gap:8px">Range <select id="range"></select></label>
+  </div>
+  <p class="hint" id="modeHint"></p>
+</section>
+
+<style>
+.prev{background:var(--dc);color:var(--dci);border-radius:12px;padding:14px;margin-top:16px;font:15px/1.45 "gg sans","Noto Sans",system-ui,sans-serif;min-height:64px;overflow-wrap:anywhere}
+.prev .ln{min-height:1.45em}
+.prev .st{font-size:12px;color:var(--dcm)}
+.prev .q{border-left:4px solid #4e5058;padding-left:10px}
+.prev .sp{background:#1e1f22;color:transparent;border-radius:3px;padding:0 2px;cursor:pointer}
+.prev .sp.open{background:#3a3c42;color:var(--dci)}
+.prev .empty{color:var(--dcm)}
+.out{display:flex;gap:8px;margin-top:12px;align-items:stretch}
+.out textarea{min-height:44px;height:64px;font:13px/1.4 ui-monospace,monospace;flex:1}
+#copy{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600;min-width:96px}
+</style>
+<section aria-label="Preview and copy">
+  <div class="prev" id="prev" aria-live="polite"></div>
+  <div class="out">
+    <textarea id="raw" readonly aria-label="Discord text to paste"></textarea>
+    <button id="copy" type="button">Copy</button>
+  </div>
+  <div class="opts"><label><input type="checkbox" id="clear" checked> Clear the line after copying</label></div>
+</section>
+
+<style>
+details{margin-top:22px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.add input{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 10px}
+ul{list-style:none;padding:0;margin:12px 0 0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.ref{font-size:15px}.ref td{padding:4px 10px 4px 0;vertical-align:top}.ref code{font-size:14px}
+</style>
+<details id="manage">
+  <summary>Manage characters</summary>
+  <form class="add" id="addForm">
+    <input id="newName" maxlength="40" placeholder="Character name" aria-label="Character name" required>
+    <select id="newMode" aria-label="Plain text counts as">
+      <option value="Asterisk">Plain = speech</option>
+      <option value="Quote">Plain = emote</option>
+    </select>
+    <button type="submit">Add</button>
+  </form>
+  <ul id="charList"></ul>
+  <p class="hint">Kira and Bran are sample characters. Characters are saved in this browser only.</p>
+</details>
+<details>
+  <summary>How lines are read</summary>
+  <table class="ref">
+    <tr><td><code>"Stay back."</code></td><td>speech</td></tr>
+    <tr><td><code>*draws her blade*</code></td><td>emote, in italics</td></tr>
+    <tr><td><code>((brb))</code> or a line starting with <code>(</code></td><td>out of character, small grey</td></tr>
+    <tr><td><code>Kira:</code> at the start</td><td>switches to that character</td></tr>
+    <tr><td>Emote, Say</td><td>plain text is an emote or speech, whatever the character's setting</td></tr>
+    <tr><td>Yell</td><td>speech in bold italics</td></tr>
+    <tr><td>Whisper</td><td>speech hidden in a spoiler friends tap to read</td></tr>
+  </table>
+</details>
+</main>
+
+<script>
+{
+const KEY = 'rpfmt.v1';
+const RANGES = ['', 'Whisper', 'Say', 'Shout', 'Far', 'Very far'];
+const CMDS = [
+  { id: 'rp', label: 'RP', mode: null, style: null, range: '' },
+  { id: 'emote', label: 'Emote', mode: 'Quote', style: null, range: '' },
+  { id: 'say', label: 'Say', mode: 'Asterisk', style: null, range: '' },
+  { id: 'yell', label: 'Yell', mode: 'Asterisk', style: 'loud', range: 'Shout' },
+  { id: 'whisper', label: 'Whisper', mode: 'Asterisk', style: 'quiet', range: 'Whisper' }
+];
+
+let st = { chars: [ { name: 'Kira', mode: 'Asterisk' }, { name: 'Bran', mode: 'Quote' } ], active: 'Kira', cmd: 'rp', showName: true, quote: false, clear: true };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.chars)) st = Object.assign(st, s); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const md = s => s.replace(/([\\*_~`|])/g, '\\$1');
+
+// Same rules as TotChat Log Viewer's parser.js.
+function rpSegments(text, mode) {
+  const bare = mode === 'Quote' ? 'emote' : 'speech';
+  const out = []; let buf = '';
+  for (let i = 0; i < text.length;) {
+    const c = text[i];
+    if (c === '"' || c === '*') {
+      let j = text.indexOf(c, i + 1); if (j < 0) j = text.length;
+      if (buf.trim()) out.push([bare, buf]); buf = '';
+      out.push([c === '"' ? 'speech' : 'emote', text.slice(i, j + 1)]); i = j + 1;
+    } else { buf += c; i++; }
+  }
+  if (buf.trim()) out.push([bare, buf]);
+  return out;
+}
+function oocStart(t) { const lead = t.length - t.trimStart().length; return t[lead] === '(' ? lead : t.indexOf('(('); }
+function segments(text, mode) {
+  const out = []; let rest = text;
+  while (rest) {
+    const s = oocStart(rest);
+    if (s < 0) { out.push(...rpSegments(rest, mode)); break; }
+    if (s > 0) out.push(...rpSegments(rest.slice(0, s), mode));
+    const close = rest.indexOf(')', s); let end;
+    if (close < 0) end = rest.length; else { end = close; while (rest[end] === ')') end++; }
+    out.push(['ooc', rest.slice(s, end)]); rest = rest.slice(end);
+    if (!rest.trim()) break;
+  }
+  return out;
+}
+
+// Build Discord markdown and an HTML preview from the same pieces.
+// A line is a list of parts { t: 'say'|'emote'|'loud'|'quiet'|'ooc'|'name'|'range', s }.
+function build(text, mode, style, name, range, quote) {
+  const lines = [[]];
+  const cur = () => lines[lines.length - 1];
+  const gap = () => { const l = cur(); if (l.length && !/\s$/.test(l[l.length - 1].s)) l.push({ t: 'sp', s: ' ' }); };
+  let inChar = false;
+  for (const [k, raw] of segments(text.replace(/\r\n?/g, '\n'), mode)) {
+    if (k === 'ooc') {
+      const inner = raw.trim().replace(/^\(+/, '').replace(/\)+$/, '').trim();
+      if (cur().length) lines.push([]);
+      cur().push({ t: 'ooc', s: inner }); lines.push([]);
+      continue;
+    }
+    const s = k === 'emote' ? raw.trim().replace(/^\*/, '').replace(/\*$/, '').trim() : raw.trim();
+    if (!s) continue;
+    gap();
+    cur().push({ t: k === 'emote' ? 'emote' : style || 'say', s });
+    inChar = true;
+  }
+  let body = lines.filter(l => l.length);
+  if (!body.length) return { md: '', html: '' };
+  const oocOnly = !inChar;
+  if (name) {
+    if (oocOnly) { body = [[{ t: 'ooc', s: body.map(l => l[0].s).join(' '), name }]]; }
+    else { const first = body.find(l => l[0].t !== 'ooc'); first.unshift({ t: 'name', s: name }); }
+  }
+  if (range && !oocOnly) body.push([{ t: 'range', s: range }]);
+
+  const mdLine = l => {
+    if (l[0].t === 'ooc' || l[0].t === 'range') {
+      const p = l[0];
+      return '-# ' + (p.name ? `**${md(p.name)}:** ` : '') + (p.t === 'ooc' ? `((${md(p.s)}))` : md(p.s));
+    }
+    return l.map(p => ({
+      name: `**${md(p.s)}:** `, sp: ' ', say: md(p.s), emote: `*${md(p.s)}*`,
+      loud: `***${md(p.s)}***`, quiet: `||${md(p.s)}||`
+    })[p.t]).join('').replace(/^([#>-])/, '\\$1');
+  };
+  const htmlLine = l => {
+    if (l[0].t === 'ooc' || l[0].t === 'range') {
+      const p = l[0];
+      return `<div class="ln st">${p.name ? `<b>${esc(p.name)}:</b> ` : ''}${p.t === 'ooc' ? `((${esc(p.s)}))` : esc(p.s)}</div>`;
+    }
+    return '<div class="ln">' + l.map(p => ({
+      name: `<b>${esc(p.s)}:</b> `, sp: ' ', say: esc(p.s), emote: `<i>${esc(p.s)}</i>`,
+      loud: `<b><i>${esc(p.s)}</i></b>`, quiet: `<span class="sp" title="Spoiler: tap to show">${esc(p.s)}</span>`
+    })[p.t]).join('') + '</div>';
+  };
+  let mdOut = body.map(mdLine);
+  if (quote) mdOut = mdOut.map(l => '> ' + l);
+  const html = body.map(htmlLine).join('');
+  return { md: mdOut.join('\n'), html: quote ? `<div class="q">${html}</div>` : html };
+}
+
+const charFor = n => st.chars.find(c => c.name.toLowerCase() === String(n).toLowerCase());
+let rangePicked = false;
+
+function renderChars() {
+  $('chars').innerHTML = st.chars.map(c => `<button type="button" data-c="${esc(c.name)}" class="${c.name === st.active ? 'on' : ''}">${esc(c.name)}</button>`).join('') || '<span class="hint">Add a character below.</span>';
+  $('charList').innerHTML = st.chars.map(c => `<li><span>${esc(c.name)} <span class="hint">· plain text is ${c.mode === 'Quote' ? 'an emote' : 'speech'}</span></span><button type="button" data-del="${esc(c.name)}" aria-label="Remove ${esc(c.name)}">Remove</button></li>`).join('');
+}
+function renderCmds() {
+  $('cmds').innerHTML = CMDS.map(c => `<button type="button" data-cmd="${c.id}" class="${c.id === st.cmd ? 'on' : ''}">${c.label}</button>`).join('');
+}
+function update() {
+  const cmd = CMDS.find(c => c.id === st.cmd);
+  let text = $('txt').value;
+  let ch = charFor(st.active);
+  const m = /^\s*([^:\n"*()]{1,40}):\s*([\s\S]*)$/.exec(text);
+  if (m && charFor(m[1].trim())) { ch = charFor(m[1].trim()); text = m[2]; }
+  const mode = cmd.mode || (ch ? ch.mode : 'Asterisk');
+  const name = st.showName && ch ? ch.name : '';
+  const r = build(text, mode, cmd.style, name, $('range').value, st.quote);
+  $('prev').innerHTML = r.html || '<span class="empty">Preview shows here.</span>';
+  $('raw').value = r.md;
+  $('modeHint').textContent = cmd.id === 'rp'
+    ? `Plain text is ${mode === 'Quote' ? 'an emote' : 'speech'} for ${ch ? ch.name : 'this line'}.`
+    : { emote: 'Plain text is an emote; "quotes" are speech.', say: 'Plain text is speech; *stars* are emotes.', yell: 'Speech is bold italic; *stars* are emotes.', whisper: 'Speech is hidden in a spoiler; *stars* are emotes.' }[cmd.id];
+}
+
+$('range').innerHTML = RANGES.map(r => `<option value="${r}">${r || 'None'}</option>`).join('');
+$('showName').checked = st.showName; $('quote').checked = st.quote; $('clear').checked = st.clear;
+$('range').value = CMDS.find(c => c.id === st.cmd).range;
+renderChars(); renderCmds(); update();
+
+$('chars').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; st.active = b.dataset.c; save(); renderChars(); update(); });
+$('cmds').addEventListener('click', e => {
+  const b = e.target.closest('[data-cmd]'); if (!b) return;
+  st.cmd = b.dataset.cmd; save(); renderCmds();
+  if (!rangePicked) $('range').value = CMDS.find(c => c.id === st.cmd).range;
+  update(); $('txt').focus();
+});
+$('range').addEventListener('change', () => { rangePicked = true; update(); });
+$('txt').addEventListener('input', update);
+$('showName').addEventListener('change', e => { st.showName = e.target.checked; save(); update(); });
+$('quote').addEventListener('change', e => { st.quote = e.target.checked; save(); update(); });
+$('clear').addEventListener('change', e => { st.clear = e.target.checked; save(); });
+$('prev').addEventListener('click', e => { const s = e.target.closest('.sp'); if (s) s.classList.toggle('open'); });
+
+$('copy').addEventListener('click', async () => {
+  const t = $('raw').value; if (!t) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {
+    try { $('raw').select(); ok = document.execCommand('copy'); } catch (e2) {}
+  }
+  $('copy').textContent = ok ? 'Copied' : 'Select and copy';
+  setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
+  if (ok && st.clear) { $('txt').value = ''; rangePicked = false; $('range').value = CMDS.find(c => c.id === st.cmd).range; update(); }
+});
+
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('newName').value.trim(); if (!name) return;
+  const ex = charFor(name);
+  if (ex) ex.mode = $('newMode').value; else st.chars.push({ name, mode: $('newMode').value });
+  st.active = ex ? ex.name : name; $('newName').value = '';
+  save(); renderChars(); update();
+});
+$('charList').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  st.chars = st.chars.filter(c => c.name !== b.dataset.del);
+  if (st.active === b.dataset.del) st.active = st.chars[0] ? st.chars[0].name : '';
+  save(); renderChars(); update();
+});
+}
+</script>
+</body>
+</html>
