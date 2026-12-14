@@ -48,7 +48,7 @@ names, like `Kira: "Hi" *waves*`.
 
 Friends see normal Discord formatting, so they don't need the plugin to
 read your posts. Friends who also have the plugin see your posts in your
-character's colour, with a side bar and portrait. That comes from an
+character's colour, with coloured emotes, a side bar and portrait. That comes from an
 invisible tag at the end of the post (zero-width characters), which
 everyone else sees as nothing. Discord's own `/me` already sends italics, so the plugin
 doesn't add one.
@@ -72,8 +72,11 @@ folder and restart. Then turn on **RPFormatter** under Plugins and fill in
 its settings:
 
 - **Characters**: separated by `;`, each a name followed by optional
-  `| Quote` (plain text is an emote), `| #colour` and `| portrait link`:
-  `Kira | #8a2be2 | https://i.imgur.com/abc.png; Bran | Quote | #c27c0e`
+  `| Quote` (plain text is an emote), `| #colour` (name and side bar),
+  `| emote #colour` and `| portrait link`:
+  `Kira | #8a2be2 | emote #8ab0db | https://i.imgur.com/abc.png; Bran | Quote | #c27c0e`
+- **Emote colour**: colour for emotes, TotChat's blue `#8ab0db` by default.
+  Sent with your posts unless the character has its own
 - **Default character**, **Show name**, **Quote bar**, **Auto format**
 - **Send style**: add the invisible colour and portrait tag to your posts
 - **Show styles**: show tagged posts from other plugin users in colour

@@ -12,7 +12,7 @@
 const START = "⁣⁣";
 const DIGITS = ["​", "‌", "‍", "⁠"]; // base 4
 
-export interface StyleTag { color?: string; avatar?: string; }
+export interface StyleTag { color?: string; avatar?: string; emote?: string; }
 
 const HEX = /^[0-9a-f]{6}$/i;
 // Characters safe to drop into a CSS url("...").
@@ -29,9 +29,9 @@ export function cleanAvatar(v?: string) {
 }
 
 export function encodeTag(tag: StyleTag): string {
-    const color = cleanColor(tag.color), avatar = cleanAvatar(tag.avatar);
-    if (!color && !avatar) return "";
-    const text = [color && `c=${color}`, avatar && `a=${avatar}`].filter(Boolean).join("\n");
+    const color = cleanColor(tag.color), avatar = cleanAvatar(tag.avatar), emote = cleanColor(tag.emote);
+    if (!color && !avatar && !emote) return "";
+    const text = [color && `c=${color}`, emote && `e=${emote}`, avatar && `a=${avatar}`].filter(Boolean).join("\n");
     let out = START;
     for (const b of new TextEncoder().encode(text)) {
         for (let shift = 6; shift >= 0; shift -= 2) out += DIGITS[(b >> shift) & 3];
@@ -54,7 +54,8 @@ export function decodeTag(content: string): StyleTag | null {
     const tag: StyleTag = {};
     for (const line of new TextDecoder().decode(new Uint8Array(bytes)).split("\n")) {
         if (line.startsWith("c=")) tag.color = cleanColor(line.slice(2));
+        else if (line.startsWith("e=")) tag.emote = cleanColor(line.slice(2));
         else if (line.startsWith("a=")) tag.avatar = cleanAvatar(line.slice(2));
     }
-    return tag.color || tag.avatar ? tag : null;
+    return tag.color || tag.avatar || tag.emote ? tag : null;
 }

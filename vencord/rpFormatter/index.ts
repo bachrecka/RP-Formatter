@@ -17,7 +17,7 @@ import { cleanAvatar, cleanColor, decodeTag, encodeTag } from "./tag";
 const settings = definePluginSettings({
     characters: {
         type: OptionType.STRING,
-        description: "Your characters, separated by ; with optional | Quote, | #colour and | portrait link, e.g. Kira | #8a2be2 | https://i.imgur.com/abc.png; Bran | Quote | #c27c0e",
+        description: "Your characters, separated by ; with optional | Quote, | #colour, | emote #colour and | portrait link, e.g. Kira | #8a2be2 | emote #8ab0db | https://i.imgur.com/abc.png; Bran | Quote | #c27c0e",
         default: ""
     },
     defaultCharacter: {
@@ -35,14 +35,19 @@ const settings = definePluginSettings({
         description: "Put a > quote bar down the side of each post",
         default: false
     },
+    emoteColor: {
+        type: OptionType.STRING,
+        description: "Colour for emotes in RP posts, like TotChat's blue (#8ab0db). Sent with your posts unless a character sets its own; also used for posts that don't say",
+        default: "#8ab0db"
+    },
     sendStyle: {
         type: OptionType.BOOLEAN,
-        description: "Add an invisible tag with your character's colour and portrait, for friends who also use RPFormatter",
+        description: "Add an invisible tag with your character's colours and portrait, for friends who also use RPFormatter",
         default: true
     },
     showStyles: {
         type: OptionType.BOOLEAN,
-        description: "Show RP posts from RPFormatter users with their character's colour, side bar and portrait",
+        description: "Show RP posts from RPFormatter users with coloured emotes and their character's colour, side bar and portrait",
         default: true
     },
     autoFormat: {
@@ -52,7 +57,7 @@ const settings = definePluginSettings({
     }
 });
 
-interface Character { name: string; mode: Mode; color?: string; avatar?: string; }
+interface Character { name: string; mode: Mode; color?: string; emote?: string; avatar?: string; }
 
 // "Kira | #8a2be2 | https://…; Bran | Quote" — fields after the name in any order.
 function characters(): Character[] {
@@ -60,7 +65,9 @@ function characters(): Character[] {
         const [name, ...fields] = entry.split("|").map(x => x.trim());
         const ch: Character = { name, mode: "Asterisk" };
         for (const f of fields) {
+            const em = /^emote\s+(\S+)$/i.exec(f);
             if (/^quote$/i.test(f)) ch.mode = "Quote";
+            else if (em && cleanColor(em[1])) ch.emote = cleanColor(em[1]);
             else if (cleanColor(f)) ch.color = cleanColor(f);
             else if (cleanAvatar(f)) ch.avatar = cleanAvatar(f);
         }
@@ -94,7 +101,8 @@ function render(text: string, forced: Mode | null, style: Style, range: string |
         range,
         quote: settings.store.quoteBar
     });
-    return out && settings.store.sendStyle && ch ? out + encodeTag({ color: ch.color, avatar: ch.avatar }) : out;
+    if (!out || !settings.store.sendStyle) return out;
+    return out + encodeTag({ color: ch?.color, avatar: ch?.avatar, emote: ch?.emote ?? settings.store.emoteColor });
 }
 
 // Receiving side: one stylesheet, a few rules per tagged message, keyed by
@@ -111,6 +119,9 @@ function styleFor(id: string, content: string) {
             css += `${key}{border-left:4px solid #${tag.color};padding-left:8px}`;
             css += `${key}>strong:first-child,${key}>blockquote>strong:first-child{color:#${tag.color}}`;
         }
+        const emote = tag.emote ?? cleanColor(settings.store.emoteColor);
+        // Emotes are <em>; skip the bold italic of /yell, which is <em><strong> or <strong><em>.
+        if (emote) css += `${key} em:not(:has(strong)):not(strong em){color:#${emote}}`;
         if (tag.avatar) {
             css += `${key}::before{content:"";float:right;width:40px;height:40px;margin:0 0 4px 8px;border-radius:6px;background:url("${tag.avatar}") center/cover no-repeat}`;
         }
