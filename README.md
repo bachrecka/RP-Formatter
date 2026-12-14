@@ -41,7 +41,7 @@ Everything is in the one file: no build step, no server, nothing sent anywhere.
 ## Vencord plugin (Vesktop and other Vencord-based clients)
 
 `vencord/rpFormatter/` does the same thing inside Discord. It adds `/rp`,
-`/emote`, `/say`, `/yell` and `/whisper`, which send the formatted line as
+`/emote`, `/me`, `/say`, `/yell` and `/whisper`, which send the formatted line as
 **your own message**: no bot, no "used /rp" line, nothing to host. It can
 also format ordinary messages that start with one of your characters'
 names, like `Kira: "Hi" *waves*`.
@@ -50,8 +50,8 @@ Friends see normal Discord formatting, so they don't need the plugin to
 read your posts. Friends who also have the plugin see your posts in your
 character's colour, with coloured emotes, a side bar and portrait. That comes from an
 invisible tag at the end of the post (zero-width characters), which
-everyone else sees as nothing. Discord's own `/me` already sends italics, so the plugin
-doesn't add one.
+everyone else sees as nothing. `/me` is the same as `/emote`. Discord also has a built-in `/me` that only
+italicises the line: pick the one labelled RPFormatter.
 
 Client mods are against Discord's Terms of Service. Use at your own risk.
 

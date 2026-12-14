@@ -166,7 +166,7 @@ function makeCommand(name: string, description: string, forced: Mode | null, sty
 
 export default definePlugin({
     name: "RPFormatter",
-    description: "Roleplay commands (/rp, /emote, /say, /yell, /whisper) that send RP-server style lines as formatted messages from you, and show other RPFormatter users' posts in their character's colours",
+    description: "Roleplay commands (/rp, /emote, /me, /say, /yell, /whisper) that send RP-server style lines as formatted messages from you, and show other RPFormatter users' posts in their character's colours",
     tags: ["Chat", "Commands"],
     authors: [{ name: "Bachrecka", id: 0n }],
     settings,
@@ -174,6 +174,7 @@ export default definePlugin({
     commands: [
         makeCommand("rp", "Post in character; plain text follows the character's setting", null, null),
         makeCommand("emote", "Plain text is an emote; \"quoted\" text is speech", "Quote", null),
+        makeCommand("me", "Same as /emote: plain text is an emote; \"quoted\" text is speech", "Quote", null),
         makeCommand("say", "Plain text is speech; *starred* text is an emote", "Asterisk", null),
         makeCommand("yell", "Speech in bold italics, tagged Shout", "Asterisk", "loud", "Shout"),
         makeCommand("whisper", "Speech hidden in a spoiler, tagged Whisper", "Asterisk", "quiet", "Whisper")
