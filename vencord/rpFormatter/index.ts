@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { ApplicationCommandInputType, ApplicationCommandOptionType, findOption, sendBotMessage } from "@api/Commands";
+import { ApplicationCommandInputType, ApplicationCommandOptionType, BUILT_IN, findOption, sendBotMessage, VencordCommand } from "@api/Commands";
 import { definePluginSettings } from "@api/Settings";
 import { sendMessage } from "@utils/discord";
 import definePlugin, { OptionType } from "@utils/types";
@@ -107,6 +107,7 @@ function render(text: string, forced: Mode | null, style: Style, range: string |
 
 // Receiving side: one stylesheet, a few rules per tagged message, keyed by
 // Discord's message-content-<id> element.
+let discordMe: VencordCommand | null = null;
 const rules = new Map<string, string>();
 let sheet: HTMLStyleElement | null = null;
 
@@ -181,12 +182,22 @@ export default definePlugin({
     ],
 
     start() {
+        // Take Discord's own /me out so ours can register (Vencord won't add a
+        // second command with the same name). It's put back when we stop.
+        const i = BUILT_IN?.findIndex(c => !c.isVencordCommand && (c.untranslatedName || c.displayName || c.name) === "me") ?? -1;
+        if (i >= 0) discordMe = BUILT_IN.splice(i, 1)[0];
+
         sheet = document.createElement("style");
         sheet.id = "rpformatter-styles";
         document.head.appendChild(sheet);
     },
 
     stop() {
+        // Vencord unregisters our commands right after stop(); restore Discord's /me after that.
+        const me = discordMe;
+        discordMe = null;
+        if (me) setTimeout(() => { if (!BUILT_IN.some(c => c.name === "me")) BUILT_IN.push(me); }, 0);
+
         sheet?.remove();
         sheet = null;
         rules.clear();

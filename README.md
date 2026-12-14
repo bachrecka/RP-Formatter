@@ -50,8 +50,9 @@ Friends see normal Discord formatting, so they don't need the plugin to
 read your posts. Friends who also have the plugin see your posts in your
 character's colour, with coloured emotes, a side bar and portrait. That comes from an
 invisible tag at the end of the post (zero-width characters), which
-everyone else sees as nothing. `/me` is the same as `/emote`. Discord also has a built-in `/me` that only
-italicises the line: pick the one labelled RPFormatter.
+everyone else sees as nothing. `/me` is the same as `/emote`. It replaces Discord's built-in `/me` (which
+only italicises the line) while the plugin is on, and gives it back when
+you turn the plugin off.
 
 Client mods are against Discord's Terms of Service. Use at your own risk.
 
